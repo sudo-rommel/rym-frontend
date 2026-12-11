@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =============================================================================
+   PALETA ESTRICTA: BLANCO, NEGRO Y DORADO — R&M PERSONALIZA
+   Variables Maestras en :root
+   ============================================================================= */
+:root {
+  /* Dorado Oficial */
+  --gold-primary: #D4AF37;
+  --gold-hover: #E5C158;
+  --gold-dark: #B88E23;
+  --gold-bg-subtle: rgba(212, 175, 55, 0.12);
+  --gold-border: rgba(212, 175, 55, 0.40);
+
+  /* Negro Carbón / Fondos Sidebar */
+  --bg-sidebar: #0A0A0C;
+  --border-sidebar: #1E2028;
+
+  /* Fondo Blanco Panel Principal */
+  --bg-panel: #F8F9FA;
+  --bg-card: #FFFFFF;
+}
+
+/* Clases utilitarias directas con colores fijos */
+.gold-primary {
+  color: #D4AF37 !important;
+}
+
+.bg-gold-primary {
+  background-color: #D4AF37 !important;
+}
+
+.border-gold-primary {
+  border-color: #D4AF37 !important;
+}
+
+/* Botón dorado oficial */
+.btn-gold {
+  background-color: #D4AF37 !important;
+  color: #000000 !important;
+  font-weight: 900 !important;
+  transition: all 0.2s ease !important;
+}
+.btn-gold:hover {
+  background-color: #E5C158 !important;
+}
+
+/* Base global */
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #F8F9FA;
+  color: #0F172A;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+::-webkit-scrollbar-thumb {
+  background: #D4AF37;
+  border-radius: 3px;
+}
