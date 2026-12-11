@@ -227,3 +227,48 @@ export interface CrearPedidoDTO {
     especificaciones_personalizacion?: Record<string, string>;
   }[];
 }
+
+export type TipoComprobante = 'BOLETA' | 'FACTURA';
+export type EstadoSunat = 'PENDIENTE' | 'EMITIDO' | 'ACEPTADO' | 'RECHAZADO' | 'ANULADO';
+
+export interface DetalleComprobanteItem {
+  id: string;
+  descripcion: string;
+  cantidad: number;
+  valor_unitario: number;
+  precio_unitario: number;
+  subtotal: number;
+  igv: number;
+  total: number;
+}
+
+export interface Comprobante {
+  id: string;
+  pedido_id: string;
+  codigo_pedido?: string;
+  tipo_comprobante: TipoComprobante;
+  serie: string;
+  correlativo: number;
+  numero_completo: string;
+  cliente_tipo_documento: TipoDocumentoIdentidad;
+  cliente_numero_documento: string;
+  cliente_razon_social: string;
+  cliente_direccion?: string;
+  fecha_emision?: string;
+  subtotal: number;
+  igv: number;
+  total: number;
+  estado_sunat: EstadoSunat;
+  hash_cpe?: string;
+  respuesta_sunat?: string;
+  detalles: DetalleComprobanteItem[];
+}
+
+export interface CrearComprobanteDTO {
+  pedido_id: string;
+  tipo_comprobante: TipoComprobante;
+  cliente_tipo_documento: TipoDocumentoIdentidad;
+  cliente_numero_documento: string;
+  cliente_razon_social: string;
+  cliente_direccion?: string;
+}

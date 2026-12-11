@@ -2,7 +2,7 @@
  * Cliente HTTP y Servicio de Integración con Backend FastAPI
  * Incluye fallback inteligente para pruebas frontend autónomas.
  */
-import { Insumo, AlertaStock, MovimientoKardex, DashboardMetricas, Usuario, CrearInsumoDTO, Consulta, CrearConsultaDTO, Producto, ProductoInsumoItem, CrearProductoDTO, Cliente, CrearClienteDTO, Pedido, CrearPedidoDTO, EstadoArte } from '../types';
+import { Insumo, AlertaStock, MovimientoKardex, DashboardMetricas, Usuario, CrearInsumoDTO, Consulta, CrearConsultaDTO, Producto, ProductoInsumoItem, CrearProductoDTO, Cliente, CrearClienteDTO, Pedido, CrearPedidoDTO, EstadoArte, Comprobante, CrearComprobanteDTO } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 
@@ -285,6 +285,41 @@ const DEMO_PEDIDOS: Pedido[] = [
   }
 ];
 
+const DEMO_COMPROBANTES: Comprobante[] = [
+  {
+    id: "66666666-6666-6666-6666-666666666601",
+    pedido_id: "55555555-5555-5555-5555-555555555503",
+    codigo_pedido: "PED-2026-0003",
+    tipo_comprobante: "FACTURA",
+    serie: "F001",
+    correlativo: 1,
+    numero_completo: "F001-000001",
+    cliente_tipo_documento: "RUC",
+    cliente_numero_documento: "20601234567",
+    cliente_razon_social: "Inversiones & Eventos Perú S.A.C.",
+    cliente_direccion: "Av. Universitaria 3450, San Martín de Porres, Lima",
+    fecha_emision: new Date(Date.now() - 86400000).toISOString(),
+    subtotal: 211.86,
+    igv: 38.14,
+    total: 250.00,
+    estado_sunat: "ACEPTADO",
+    hash_cpe: "A94F8C2109B3E114D2A77C5012EA",
+    respuesta_sunat: "La Factura F001-000001 ha sido aceptada por SUNAT (Simulación OSE).",
+    detalles: [
+      {
+        id: "dc-001",
+        descripcion: "Taza Personalizada Clásica 11oz",
+        cantidad: 10,
+        valor_unitario: 21.19,
+        precio_unitario: 25.00,
+        subtotal: 211.86,
+        igv: 38.14,
+        total: 250.00
+      }
+    ]
+  }
+];
+
 export const apiService = {
   // Insumos y Kardex (CU06, CU07)
   async getInsumos(): Promise<Insumo[]> {
@@ -403,13 +438,29 @@ export const apiService = {
   },
 
   async getMetricasDashboard(): Promise<DashboardMetricas> {
+    try {
+      const token = localStorage.getItem('rym_token');
+      const res = await fetch(`${API_BASE_URL}/dashboard/metricas`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.ok) return await res.json();
+    } catch {
+      // Fallback dinámico calculado sobre datos locales
+    }
+
+    const pendientes = DEMO_PEDIDOS.filter(p => p.estado === 'RECIBIDO' || p.estado === 'EN_DISENO').length;
+    const enProd = DEMO_PEDIDOS.filter(p => p.estado === 'EN_PRODUCCION').length;
+    const listos = DEMO_PEDIDOS.filter(p => p.estado === 'PRODUCIDO').length;
+    const alertas = DEMO_INSUMOS.filter(i => i.stock_actual <= i.stock_minimo).length;
+    const ventas = DEMO_PEDIDOS.filter(p => p.estado !== 'CANCELADO').reduce((acc, p) => acc + p.monto_total, 0);
+
     return {
-      pedidos_pendientes: 4,
-      pedidos_en_produccion: 2,
-      pedidos_listos_entrega: 3,
-      total_alertas_stock: 2,
-      consultas_pendientes: 5,
-      total_ventas_mes: 3450.00
+      pedidos_pendientes: pendientes,
+      pedidos_en_produccion: enProd,
+      pedidos_listos_entrega: listos,
+      total_alertas_stock: alertas,
+      consultas_pendientes: 2,
+      total_ventas_mes: round2(ventas)
     };
   },
 
@@ -1016,6 +1067,110 @@ export const apiService = {
     p.estado = 'ENTREGADO';
     p.fecha_entrega = new Date().toISOString();
     return { ...p };
+  },
+
+  // Facturación Electrónica SUNAT (Fase 4: CU08, CU09)
+  async getComprobantes(tipo?: string): Promise<Comprobante[]> {
+    try {
+      const url = new URL(`${API_BASE_URL}/comprobantes`);
+      if (tipo && tipo !== 'TODOS') url.searchParams.set('tipo', tipo);
+      const token = localStorage.getItem('rym_token');
+      const res = await fetch(url.toString(), {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.ok) return await res.json();
+    } catch {
+      // Fallback
+    }
+    if (!tipo || tipo === 'TODOS') return [...DEMO_COMPROBANTES];
+    return DEMO_COMPROBANTES.filter(c => c.tipo_comprobante === tipo);
+  },
+
+  async emitirComprobante(data: CrearComprobanteDTO): Promise<Comprobante> {
+    try {
+      const token = localStorage.getItem('rym_token');
+      const res = await fetch(`${API_BASE_URL}/comprobantes`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify(data)
+      });
+      if (res.ok) return await res.json();
+      if (res.status >= 400 && res.status < 500) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Error de validación SUNAT');
+      }
+    } catch (e: any) {
+      if (e?.message && !e.message.includes('Failed to fetch')) throw e;
+    }
+
+    const pedido = DEMO_PEDIDOS.find(p => p.id === data.pedido_id);
+    if (!pedido) throw new Error('Pedido no encontrado');
+
+    const serie = data.tipo_comprobante === 'FACTURA' ? 'F001' : 'B001';
+    const existentes = DEMO_COMPROBANTES.filter(c => c.serie === serie);
+    const correlativo = existentes.length + 1;
+    const numero_completo = `${serie}-${String(correlativo).padStart(6, '0')}`;
+    const total = round2(pedido.monto_total);
+    const subtotal = round2(total / 1.18);
+    const igv = round2(total - subtotal);
+
+    const nuevo: Comprobante = {
+      id: `comp-${Date.now()}`,
+      pedido_id: pedido.id,
+      codigo_pedido: pedido.codigo_pedido,
+      tipo_comprobante: data.tipo_comprobante,
+      serie,
+      correlativo,
+      numero_completo,
+      cliente_tipo_documento: data.cliente_tipo_documento,
+      cliente_numero_documento: data.cliente_numero_documento,
+      cliente_razon_social: data.cliente_razon_social,
+      cliente_direccion: data.cliente_direccion,
+      fecha_emision: new Date().toISOString(),
+      subtotal,
+      igv,
+      total,
+      estado_sunat: 'ACEPTADO',
+      hash_cpe: `OSE${Date.now().toString(16).toUpperCase()}CPE`,
+      respuesta_sunat: `Comprobante ${numero_completo} aceptado por SUNAT (Simulación OSE).`,
+      detalles: pedido.detalles.map((d, idx) => {
+        const dSub = round2(d.subtotal / 1.18);
+        return {
+          id: `dc-${Date.now()}-${idx}`,
+          descripcion: d.producto_nombre || 'Artículo personalizado',
+          cantidad: d.cantidad,
+          valor_unitario: round2(d.precio_unitario / 1.18),
+          precio_unitario: d.precio_unitario,
+          subtotal: dSub,
+          igv: round2(d.subtotal - dSub),
+          total: d.subtotal
+        };
+      })
+    };
+    DEMO_COMPROBANTES.unshift(nuevo);
+    return nuevo;
+  },
+
+  async anularComprobante(id: string): Promise<Comprobante> {
+    try {
+      const token = localStorage.getItem('rym_token');
+      const res = await fetch(`${API_BASE_URL}/comprobantes/${id}/anular`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.ok) return await res.json();
+    } catch {
+      // Fallback
+    }
+
+    const c = DEMO_COMPROBANTES.find(comp => comp.id === id);
+    if (!c) throw new Error('Comprobante no encontrado');
+    c.estado_sunat = 'ANULADO';
+    c.respuesta_sunat = 'Comprobante anulado por el usuario.';
+    return { ...c };
   }
 };
 
