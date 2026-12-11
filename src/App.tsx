@@ -6,6 +6,7 @@ import { FrmProductos } from './views/FrmProductos';
 import { FrmClientes } from './views/FrmClientes';
 import { FrmPedido } from './views/FrmPedido';
 import { FrmProduccion } from './views/FrmProduccion';
+import { FrmComprobante } from './views/FrmComprobante';
 import { FrmLogin } from './views/FrmLogin';
 import { Navbar } from './components/Navbar';
 import { Usuario, AlertaStock } from './types';
@@ -72,7 +73,7 @@ export default function App() {
     { id: 'productos', label: 'Catálogo & Recetas', icon: Sparkles },
     { id: 'pedidos', label: 'Pedidos (CU02)', icon: ShoppingCart },
     { id: 'produccion', label: 'Producción (CU05)', icon: Hammer },
-    { id: 'comprobantes', label: 'Facturación (CU08)', icon: Receipt, badge: 'Fase 4' },
+    { id: 'comprobantes', label: 'Facturación (CU08)', icon: Receipt },
   ];
 
   return (
@@ -125,11 +126,7 @@ export default function App() {
                 <button
                   key={item.id}
                   onClick={() => {
-                    if (item.id === 'dashboard' || item.id === 'kardex' || item.id === 'consultas' || item.id === 'productos' || item.id === 'clientes' || item.id === 'pedidos' || item.id === 'produccion') {
-                      setVistaActual(item.id as any);
-                    } else {
-                      alert(`El módulo '${item.label}' corresponde a la ${item.badge} del roadmap.`);
-                    }
+                    setVistaActual(item.id as any);
                     setSidebarAbierto(false);
                   }}
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
@@ -142,15 +139,6 @@ export default function App() {
                     <Icon className="w-4 h-4 shrink-0" />
                     <span>{item.label}</span>
                   </div>
-                  {item.badge && (
-                    <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                      activo
-                        ? 'bg-black/30 text-black border-black/30 font-bold'
-                        : 'bg-black/60 text-[#D4AF37] border-[#D4AF37]/30'
-                    }`}>
-                      {item.badge}
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -212,6 +200,9 @@ export default function App() {
           )}
           {vistaActual === 'produccion' && (
             <FrmProduccion onNavigate={(v) => setVistaActual(v as any)} onKardexActualizado={cargarAlertas} />
+          )}
+          {vistaActual === 'comprobantes' && (
+            <FrmComprobante />
           )}
         </main>
       </div>
