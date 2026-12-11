@@ -4,6 +4,8 @@ import { FrmKardex } from './views/FrmKardex';
 import { FrmConsultas } from './views/FrmConsultas';
 import { FrmProductos } from './views/FrmProductos';
 import { FrmClientes } from './views/FrmClientes';
+import { FrmPedido } from './views/FrmPedido';
+import { FrmProduccion } from './views/FrmProduccion';
 import { FrmLogin } from './views/FrmLogin';
 import { Navbar } from './components/Navbar';
 import { Usuario, AlertaStock } from './types';
@@ -68,8 +70,8 @@ export default function App() {
     { id: 'clientes', label: 'Clientes (Directorio)', icon: Users },
     { id: 'kardex', label: 'Kardex / Insumos', icon: Package },
     { id: 'productos', label: 'Catálogo & Recetas', icon: Sparkles },
-    { id: 'pedidos', label: 'Pedidos (CU02)', icon: ShoppingCart, badge: 'Fase 3' },
-    { id: 'produccion', label: 'Producción (CU05)', icon: Hammer, badge: 'Fase 3' },
+    { id: 'pedidos', label: 'Pedidos (CU02)', icon: ShoppingCart },
+    { id: 'produccion', label: 'Producción (CU05)', icon: Hammer },
     { id: 'comprobantes', label: 'Facturación (CU08)', icon: Receipt, badge: 'Fase 4' },
   ];
 
@@ -123,7 +125,7 @@ export default function App() {
                 <button
                   key={item.id}
                   onClick={() => {
-                    if (item.id === 'dashboard' || item.id === 'kardex' || item.id === 'consultas' || item.id === 'productos' || item.id === 'clientes') {
+                    if (item.id === 'dashboard' || item.id === 'kardex' || item.id === 'consultas' || item.id === 'productos' || item.id === 'clientes' || item.id === 'pedidos' || item.id === 'produccion') {
                       setVistaActual(item.id as any);
                     } else {
                       alert(`El módulo '${item.label}' corresponde a la ${item.badge} del roadmap.`);
@@ -204,6 +206,12 @@ export default function App() {
           )}
           {vistaActual === 'clientes' && (
             <FrmClientes onNavigate={(v) => setVistaActual(v as any)} />
+          )}
+          {vistaActual === 'pedidos' && (
+            <FrmPedido onNavigate={(v) => setVistaActual(v as any)} onPedidoActualizado={cargarAlertas} />
+          )}
+          {vistaActual === 'produccion' && (
+            <FrmProduccion onNavigate={(v) => setVistaActual(v as any)} onKardexActualizado={cargarAlertas} />
           )}
         </main>
       </div>

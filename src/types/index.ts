@@ -164,3 +164,66 @@ export interface CrearClienteDTO {
   direccion?: string;
   canal_frecuente?: CanalContacto;
 }
+
+export type EstadoPedido = 'RECIBIDO' | 'EN_DISENO' | 'EN_PRODUCCION' | 'PRODUCIDO' | 'ENTREGADO' | 'CANCELADO';
+export type EstadoArte = 'SIN_ARTE' | 'EN_REVISION' | 'APROBADO';
+export type MetodoPago = 'YAPE' | 'PLIN' | 'TRANSFERENCIA' | 'EFECTIVO' | 'TARJETA' | 'OTRO';
+export type ModalidadEntrega = 'RECOJO_TIENDA' | 'DELIVERY' | 'ENVIO_AGENCIA';
+
+export interface DetallePedidoItem {
+  id?: string;
+  producto_id: string;
+  producto_codigo?: string;
+  producto_nombre?: string;
+  cantidad: number;
+  precio_unitario: number;
+  subtotal: number;
+  especificaciones_personalizacion?: Record<string, string>;
+  arte_referencia_url?: string;
+}
+
+export interface Pedido {
+  id: string;
+  codigo_pedido: string;
+  cliente_id: string;
+  cliente_nombre?: string;
+  cliente_documento?: string;
+  cliente_telefono?: string;
+  canal_origen: CanalContacto;
+  estado: EstadoPedido;
+  estado_arte: EstadoArte;
+  arte_final_url?: string;
+  pago_confirmado: boolean;
+  metodo_pago: MetodoPago;
+  monto_adelanto: number;
+  monto_total: number;
+  saldo_pendiente: number;
+  fecha_limite_entrega?: string;
+  modalidad_entrega: ModalidadEntrega;
+  direccion_entrega?: string;
+  notas?: string;
+  fecha_produccion?: string;
+  fecha_entrega?: string;
+  created_at?: string;
+  detalles: DetallePedidoItem[];
+}
+
+export interface CrearPedidoDTO {
+  cliente_id: string;
+  canal_origen: CanalContacto;
+  metodo_pago: MetodoPago;
+  monto_adelanto: number;
+  pago_confirmado: boolean;
+  fecha_limite_entrega: string;
+  modalidad_entrega: ModalidadEntrega;
+  direccion_entrega?: string;
+  notas?: string;
+  estado_arte: EstadoArte;
+  arte_final_url?: string;
+  detalles: {
+    producto_id: string;
+    cantidad: number;
+    precio_unitario?: number;
+    especificaciones_personalizacion?: Record<string, string>;
+  }[];
+}
