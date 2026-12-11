@@ -2,7 +2,7 @@
  * Cliente HTTP y Servicio de Integración con Backend FastAPI
  * Incluye fallback inteligente para pruebas frontend autónomas.
  */
-import { Insumo, AlertaStock, MovimientoKardex, DashboardMetricas, Usuario, CrearInsumoDTO, Consulta, CrearConsultaDTO, Producto, ProductoInsumoItem, CrearProductoDTO, Cliente, CrearClienteDTO } from '../types';
+import { Insumo, AlertaStock, MovimientoKardex, DashboardMetricas, Usuario, CrearInsumoDTO, Consulta, CrearConsultaDTO, Producto, ProductoInsumoItem, CrearProductoDTO, Cliente, CrearClienteDTO, Pedido, CrearPedidoDTO, EstadoArte } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 
@@ -179,6 +179,109 @@ const DEMO_CLIENTES: Cliente[] = [
     direccion: "Av. Universitaria 3450, San Martín de Porres, Lima",
     canal_frecuente: "WHATSAPP",
     created_at: new Date().toISOString()
+  }
+];
+
+const DEMO_PEDIDOS: Pedido[] = [
+  {
+    id: "55555555-5555-5555-5555-555555555501",
+    codigo_pedido: "PED-2026-0001",
+    cliente_id: "11111111-1111-1111-1111-111111111101",
+    cliente_nombre: "Rommel Eduardo Navarro Domínguez",
+    cliente_documento: "72849102",
+    cliente_telefono: "987654321",
+    canal_origen: "WHATSAPP",
+    estado: "EN_DISENO",
+    estado_arte: "APROBADO",
+    arte_final_url: "https://placehold.co/600x400/0A0A0C/D4AF37?text=Arte+Taza+Aniversario",
+    pago_confirmado: true,
+    metodo_pago: "YAPE",
+    monto_adelanto: 25.00,
+    monto_total: 50.00,
+    saldo_pendiente: 25.00,
+    fecha_limite_entrega: new Date(Date.now() + 2 * 86400000).toISOString(),
+    modalidad_entrega: "RECOJO_TIENDA",
+    notas: "2 tazas blancas personalizadas con foto familiar y texto dorado.",
+    created_at: new Date(Date.now() - 5 * 3600000).toISOString(),
+    detalles: [
+      {
+        id: "dp-001",
+        producto_id: "33333333-3333-3333-3333-333333333301",
+        producto_codigo: "PROD-TAZ-01",
+        producto_nombre: "Taza Personalizada Clásica 11oz",
+        cantidad: 2,
+        precio_unitario: 25.00,
+        subtotal: 50.00,
+        especificaciones_personalizacion: { color: "Blanco", texto: "Feliz Aniversario" }
+      }
+    ]
+  },
+  {
+    id: "55555555-5555-5555-5555-555555555502",
+    codigo_pedido: "PED-2026-0002",
+    cliente_id: "11111111-1111-1111-1111-111111111102",
+    cliente_nombre: "María Elena Vásquez Cornejo",
+    cliente_documento: "45678912",
+    cliente_telefono: "912345678",
+    canal_origen: "FACEBOOK",
+    estado: "RECIBIDO",
+    estado_arte: "EN_REVISION",
+    pago_confirmado: true,
+    metodo_pago: "PLIN",
+    monto_adelanto: 20.00,
+    monto_total: 35.00,
+    saldo_pendiente: 15.00,
+    fecha_limite_entrega: new Date(Date.now() + 3 * 86400000).toISOString(),
+    modalidad_entrega: "DELIVERY",
+    direccion_entrega: "Jr. Las Gardenias 123, Los Olivos",
+    notas: "Polo talla M con diseño de mascota.",
+    created_at: new Date(Date.now() - 2 * 3600000).toISOString(),
+    detalles: [
+      {
+        id: "dp-002",
+        producto_id: "33333333-3333-3333-3333-333333333302",
+        producto_codigo: "PROD-POL-01",
+        producto_nombre: "Polo Estampado Algodón 20/1",
+        cantidad: 1,
+        precio_unitario: 35.00,
+        subtotal: 35.00,
+        especificaciones_personalizacion: { talla: "M", color: "Blanco" }
+      }
+    ]
+  },
+  {
+    id: "55555555-5555-5555-5555-555555555503",
+    codigo_pedido: "PED-2026-0003",
+    cliente_id: "11111111-1111-1111-1111-111111111103",
+    cliente_nombre: "Inversiones & Eventos Perú S.A.C.",
+    cliente_documento: "20601234567",
+    cliente_telefono: "998877665",
+    canal_origen: "WHATSAPP",
+    estado: "ENTREGADO",
+    estado_arte: "APROBADO",
+    pago_confirmado: true,
+    metodo_pago: "TRANSFERENCIA",
+    monto_adelanto: 250.00,
+    monto_total: 250.00,
+    saldo_pendiente: 0.00,
+    fecha_limite_entrega: new Date(Date.now() - 86400000).toISOString(),
+    fecha_produccion: new Date(Date.now() - 2 * 86400000).toISOString(),
+    fecha_entrega: new Date(Date.now() - 86400000).toISOString(),
+    modalidad_entrega: "RECOJO_TIENDA",
+    notas: "10 tazas corporativas con logo de empresa.",
+    created_at: new Date(Date.now() - 3 * 86400000).toISOString(),
+    detalles: [
+      {
+        id: "dp-003",
+        producto_id: "33333333-3333-3333-3333-333333333301",
+        producto_codigo: "PROD-TAZ-01",
+        producto_nombre: "Taza Personalizada Clásica 11oz",
+        cantidad: 10,
+        precio_unitario: 25.00,
+        subtotal: 250.00,
+        especificaciones_personalizacion: { logo: "Corporativo" }
+      }
+    ]
   }
 ];
 
@@ -690,6 +793,229 @@ export const apiService = {
       return true;
     }
     return false;
+  },
+
+  // Pedidos y Producción (Fase 3: CU02 - CU05)
+  async getPedidos(estado?: string): Promise<Pedido[]> {
+    try {
+      const url = new URL(`${API_BASE_URL}/pedidos`);
+      if (estado && estado !== 'TODOS') url.searchParams.set('estado', estado);
+      const token = localStorage.getItem('rym_token');
+      const res = await fetch(url.toString(), {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.ok) return await res.json();
+    } catch {
+      // Fallback
+    }
+
+    if (!estado || estado === 'TODOS') return [...DEMO_PEDIDOS];
+    return DEMO_PEDIDOS.filter(p => p.estado === estado);
+  },
+
+  async crearPedido(data: CrearPedidoDTO): Promise<Pedido> {
+    try {
+      const token = localStorage.getItem('rym_token');
+      const res = await fetch(`${API_BASE_URL}/pedidos`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify(data)
+      });
+      if (res.ok) return await res.json();
+      if (res.status >= 400 && res.status < 500) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Error al crear pedido');
+      }
+    } catch (e: any) {
+      if (e?.message && !e.message.includes('Failed to fetch')) throw e;
+    }
+
+    const cliente = DEMO_CLIENTES.find(c => c.id === data.cliente_id);
+    let total = 0;
+    const detalles = data.detalles.map((d, idx) => {
+      const prod = DEMO_PRODUCTOS.find(p => p.id === d.producto_id);
+      const precio = d.precio_unitario ?? prod?.precio_base ?? 0;
+      const subtotal = round2(precio * d.cantidad);
+      total += subtotal;
+      return {
+        id: `dp-${Date.now()}-${idx}`,
+        producto_id: d.producto_id,
+        producto_codigo: prod?.codigo || 'PROD-GEN',
+        producto_nombre: prod?.nombre || 'Producto Personalizado',
+        cantidad: d.cantidad,
+        precio_unitario: precio,
+        subtotal,
+        especificaciones_personalizacion: d.especificaciones_personalizacion || {}
+      };
+    });
+
+    const num = DEMO_PEDIDOS.length + 1;
+    const nuevo: Pedido = {
+      id: `ped-${Date.now()}`,
+      codigo_pedido: `PED-2026-${String(num).padStart(4, '0')}`,
+      cliente_id: data.cliente_id,
+      cliente_nombre: cliente?.nombre_completo || 'Cliente Registrado',
+      cliente_documento: cliente?.numero_documento,
+      cliente_telefono: cliente?.telefono,
+      canal_origen: data.canal_origen,
+      estado: 'RECIBIDO',
+      estado_arte: data.estado_arte,
+      arte_final_url: data.arte_final_url,
+      pago_confirmado: data.pago_confirmado,
+      metodo_pago: data.metodo_pago,
+      monto_adelanto: data.monto_adelanto,
+      monto_total: round2(total),
+      saldo_pendiente: round2(Math.max(0, total - data.monto_adelanto)),
+      fecha_limite_entrega: data.fecha_limite_entrega,
+      modalidad_entrega: data.modalidad_entrega,
+      direccion_entrega: data.direccion_entrega,
+      notas: data.notas,
+      created_at: new Date().toISOString(),
+      detalles
+    };
+    DEMO_PEDIDOS.unshift(nuevo);
+    return nuevo;
+  },
+
+  async actualizarArtePedido(id: string, estado_arte: EstadoArte, arte_final_url?: string): Promise<Pedido> {
+    try {
+      const token = localStorage.getItem('rym_token');
+      const res = await fetch(`${API_BASE_URL}/pedidos/${id}/arte`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ estado_arte, arte_final_url })
+      });
+      if (res.ok) return await res.json();
+    } catch {
+      // Fallback
+    }
+
+    const p = DEMO_PEDIDOS.find(ped => ped.id === id);
+    if (!p) throw new Error('Pedido no encontrado');
+    p.estado_arte = estado_arte;
+    if (arte_final_url) p.arte_final_url = arte_final_url;
+    if (p.estado === 'RECIBIDO' && (estado_arte === 'EN_REVISION' || estado_arte === 'APROBADO')) {
+      p.estado = 'EN_DISENO';
+    }
+    return { ...p };
+  },
+
+  async getColaProduccion(): Promise<Pedido[]> {
+    try {
+      const token = localStorage.getItem('rym_token');
+      const res = await fetch(`${API_BASE_URL}/produccion/cola`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.ok) return await res.json();
+    } catch {
+      // Fallback
+    }
+    return DEMO_PEDIDOS.filter(p => ['RECIBIDO', 'EN_DISENO', 'EN_PRODUCCION', 'PRODUCIDO'].includes(p.estado));
+  },
+
+  async iniciarProduccion(pedidoId: string): Promise<{ mensaje: string; insumos_descontados: number; pedido: Pedido }> {
+    try {
+      const token = localStorage.getItem('rym_token');
+      const res = await fetch(`${API_BASE_URL}/produccion/${pedidoId}/iniciar`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.ok) return await res.json();
+      if (res.status >= 400 && res.status < 500) {
+        const err = await res.json();
+        throw new Error(err.detail || 'No se pudo iniciar producción');
+      }
+    } catch (e: any) {
+      if (e?.message && !e.message.includes('Failed to fetch')) throw e;
+    }
+
+    const p = DEMO_PEDIDOS.find(ped => ped.id === pedidoId);
+    if (!p) throw new Error('Pedido no encontrado');
+    if (p.estado_arte !== 'APROBADO') {
+      throw new Error(`El arte del pedido ${p.codigo_pedido} debe estar APROBADO antes de iniciar producción.`);
+    }
+
+    // Calcular consumo y validar stock en DEMO_INSUMOS (PU-01 / PU-02)
+    const consumo: Record<string, number> = {};
+    for (const det of p.detalles) {
+      const prod = DEMO_PRODUCTOS.find(pr => pr.id === det.producto_id);
+      if (prod?.receta) {
+        for (const r of prod.receta) {
+          consumo[r.insumo_id] = (consumo[r.insumo_id] || 0) + r.cantidad_requerida * det.cantidad;
+        }
+      }
+    }
+
+    for (const [insumoId, cant] of Object.entries(consumo)) {
+      const insumo = DEMO_INSUMOS.find(i => i.id === insumoId);
+      if (insumo && insumo.stock_actual < cant) {
+        throw new Error(`Stock insuficiente para '${insumo.nombre}'. Saldo actual: ${insumo.stock_actual}, Requerido: ${cant}`);
+      }
+    }
+
+    let movs = 0;
+    for (const [insumoId, cant] of Object.entries(consumo)) {
+      const insumo = DEMO_INSUMOS.find(i => i.id === insumoId);
+      if (insumo) {
+        insumo.stock_actual = round2(insumo.stock_actual - cant);
+        insumo.esta_en_alerta = insumo.stock_actual <= insumo.stock_minimo;
+        insumo.estado_alerta = insumo.stock_actual === 0
+          ? 'CRITICO_AGOTADO'
+          : (insumo.stock_actual <= insumo.stock_minimo / 2 ? 'CRITICO_ROJO' : (insumo.stock_actual <= insumo.stock_minimo ? 'ALERTA_AMARILLO' : 'NORMAL'));
+        movs++;
+      }
+    }
+
+    p.estado = 'EN_PRODUCCION';
+    p.fecha_produccion = new Date().toISOString();
+    return {
+      mensaje: `Producción iniciada para ${p.codigo_pedido}. Kardex descontado (${movs} insumos).`,
+      insumos_descontados: movs,
+      pedido: { ...p }
+    };
+  },
+
+  async finalizarProduccion(pedidoId: string): Promise<Pedido> {
+    try {
+      const token = localStorage.getItem('rym_token');
+      const res = await fetch(`${API_BASE_URL}/produccion/${pedidoId}/finalizar`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.ok) return await res.json();
+    } catch {
+      // Fallback
+    }
+
+    const p = DEMO_PEDIDOS.find(ped => ped.id === pedidoId);
+    if (!p) throw new Error('Pedido no encontrado');
+    p.estado = 'PRODUCIDO';
+    return { ...p };
+  },
+
+  async entregarPedido(pedidoId: string): Promise<Pedido> {
+    try {
+      const token = localStorage.getItem('rym_token');
+      const res = await fetch(`${API_BASE_URL}/produccion/${pedidoId}/entregar`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.ok) return await res.json();
+    } catch {
+      // Fallback
+    }
+
+    const p = DEMO_PEDIDOS.find(ped => ped.id === pedidoId);
+    if (!p) throw new Error('Pedido no encontrado');
+    p.estado = 'ENTREGADO';
+    p.fecha_entrega = new Date().toISOString();
+    return { ...p };
   }
 };
 
